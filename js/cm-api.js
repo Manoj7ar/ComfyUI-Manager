@@ -1,6 +1,5 @@
 import { api } from "../../scripts/api.js";
-import { app } from "../../scripts/app.js";
-import { sleep, customConfirm, customAlert, handle403Response, show_message, sanitizeHTML, md5 } from "./common.js";
+import { sleep, customConfirm, customAlert, handle403Response, show_message, md5 } from "./common.js";
 
 // Enable a disabled node pack as the Enable button of the Custom Nodes Manager does: find the pack
 // in the node list, put it in the queue, and wait until the queue has finished it.
@@ -108,14 +107,14 @@ async function tryInstallCustomNode(event) {
 
 	const res = await customConfirm(msg);
 	if(res) {
-		const title = sanitizeHTML(String(target.title));
+		const title = String(target.title);
 
 		await sleep(300);
-		app.ui.dialog.show(`Enabling... '${title}'`);
+		show_message(`Enabling... '${title}'`);
 
 		const failure = await enableNodePack(target).catch((exception) => String(exception));
 		if(failure != undefined) {
-			show_message(`Failed to enable '${title}'.<BR><BR>${sanitizeHTML(failure)}`);
+			show_message(`Failed to enable '${title}'.\n\n${failure}`, { failed: true });
 			return false;
 		}
 
@@ -134,7 +133,7 @@ async function tryInstallCustomNode(event) {
 
 		await sleep(300);
 
-		app.ui.dialog.show(`Rebooting...`);
+		show_message(`Rebooting...`);
 	}
 }
 

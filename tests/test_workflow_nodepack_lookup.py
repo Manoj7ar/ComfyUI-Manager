@@ -1,4 +1,5 @@
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -50,7 +51,7 @@ SCRIPTS = {
             const {parent, style, ...rest} = props ?? {};
             Object.assign(element.style, style);
             Object.assign(element, rest);
-            element.append(...(children ?? []));
+            element.append(...[children ?? []].flat());
             parent?.append(element);
             return element;
         }
@@ -118,7 +119,7 @@ def open_list(page, mode, packs, nodes, registered, mapped=True):
     return page.evaluate("""() => ({
         rows: [...document.querySelectorAll('.cn-manager-grid .tg-body .cn-pack-name')].map(cell => cell.innerText.trim()),
         status: document.querySelector('.cn-manager-status').textContent,
-        message: document.querySelector('.comfy-modal')?.innerText ?? '',
+        message: document.querySelector('#cm-message-dialog')?.innerText ?? '',
     })""")
 
 
@@ -152,6 +153,60 @@ def test_missing_says_which_id_of_the_workflow_no_nodepack_has(page, cnr_id):
     assert shown["rows"] == []
     assert "Failed to find the following ComfyRegistry list." in shown["message"]
     assert str(cnr_id) in shown["message"]
+    assert page.errors == []
+
+
+def open_missing_ids(page, ids):
+    nodes = [{"type": f"NowhereNode{i}", "properties": {"cnr_id": cnr_id, "ver": "1.0.0"}} for i, cnr_id in enumerate(ids)]
+    open_list(page, "MISSING", node_packs("not-installed"), nodes, [])
+    return page.locator(".comfy-modal li, #cm-message-dialog li")
+
+
+def test_the_ids_no_nodepack_has_are_a_list_with_bullets(page):
+    items = open_missing_ids(page, ["comfyui-nowhere", "comfyui-elsewhere"])
+
+    # the marker of an item is drawn left of it, inside the box of its list, which clips what is outside of it
+    assert items.evaluate_all("""items => items.map((item) => [getComputedStyle(item).listStyleType,
+        item.getBoundingClientRect().left - item.parentElement.getBoundingClientRect().left >= 16])""") == [["disc", True]] * 2
+    assert page.locator("#cm-message-dialog li").count() == 2
+    assert page.errors == []
+
+
+def test_the_ids_no_nodepack_has_show_as_the_workflow_has_them(page):
+    ids = ["comfyui-nowhere", "<b>pack</b> & \"it's\""]
+    items = open_missing_ids(page, ids)
+
+    assert items.all_inner_texts() == ids
+    assert items.locator("b").count() == 0
+    assert page.locator("#cm-message-dialog li").count() == 2
+    assert page.errors == []
+
+
+TRACEBACK = 'Traceback (most recent call last):\n  File "pack_x/__init__.py", line 1, in <module>\nRuntimeError: boom'
+
+
+@pytest.mark.parametrize("flag, button, heading", [
+    ("import-fail", ".cn-btn-import-failed", "Error message occurred while importing the 'Pack <b>x</b> & \"y\"' module."),
+    ("invalid-installation", ".cn-btn-invalid-installation", "The 'Pack <b>x</b> & \"y\"' nodepack is an invalid installation."),
+], ids=["import-fail", "invalid-installation"])
+def test_what_a_row_says_of_its_nodepack_is_in_one_color_and_its_title_is_text(page, flag, button, heading):
+    # the title as the server sends it, with < and > escaped
+    packs = {"pack-x": {**pack("pack-x", 'Pack &lt;b&gt;x&lt;/b&gt; & "y"', "enabled", "https://github.com/someone/pack-x"), flag: True}}
+    open_list(page, "NORMAL", packs, [], [])
+    page.evaluate("(traceback) => window.server['/customnode/import_fail_info'] = {msg: traceback}", TRACEBACK)
+    page.locator(button).click()
+
+    box = page.locator(".comfy-modal, #cm-message-dialog").filter(has_text=re.compile("Error message occurred|is an invalid installation")).first
+    box.wait_for(timeout=5000)
+    colors = box.evaluate("""box => [box, ...box.querySelectorAll('*')].filter((element) => element.checkVisibility()
+        && [...element.childNodes].some((node) => node.nodeType == 3 && node.textContent.trim()))
+        .map((element) => getComputedStyle(element).color)""")
+    assert len(set(colors)) == 1, colors
+    assert heading in box.inner_text()
+    assert box.locator("b").all_inner_texts()[0] == heading
+    if flag == "import-fail":
+        assert '  File "pack_x/__init__.py", line 1, in <module>' in box.inner_text().splitlines()
+    assert page.locator("#cm-message-dialog").count() == 1
     assert page.errors == []
 
 

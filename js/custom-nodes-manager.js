@@ -6,7 +6,7 @@ import { buildGuiFrameCustomHeader,  createSettingsCombo } from "./comfyui-gui-b
 import {
 	manager_instance, rebootAPI, install_via_git_url,
 	fetchData, md5, icons, show_message, customConfirm, customAlert, customPrompt,
-	sanitizeHTML, sanitizeUrl, infoToast, showTerminal, setNeedRestart,
+	sanitizeHTML, textOfHTML, sanitizeUrl, infoToast, showTerminal, setNeedRestart,
 	storeColumnWidth, restoreColumnWidth, getTimeAgo, copyText, loadCss,
 	showPopover, hidePopover, getWorkflowNodeTypes, findPackageByCnrId, analyzeWorkflowUsage, createFlyover, leven,
 	generateUUID, getDialogTheme
@@ -525,7 +525,7 @@ export class CustomNodesManager {
 				click: async (e) => {
 					const url = await customPrompt("Please enter the URL of the Git repository to install", "");
 					if (url !== null) {
-						install_via_git_url(url, this.manager_dialog);
+						install_via_git_url(url);
 					}
 				}
 			}
@@ -785,15 +785,9 @@ export class CustomNodesManager {
 
 		let res = await response.json();
 
-		let title = `<FONT COLOR=GREEN><B>Error message occurred while importing the '${rowItem.title}' module.</B></FONT><BR><HR><BR>`
-
-		if(res.code == 400)
-		{
-			show_message(title+'The information is not available.')
-		}
-		else {
-			show_message(title+sanitizeHTML(res['msg']).replace(/ /g, '&nbsp;').replace(/\n/g, '<BR>'));
-		}
+		const title = $el("b", { textContent: `Error message occurred while importing the '${textOfHTML(rowItem.title)}' module.` });
+		const detail = res.code == 400 ? $el("div", { textContent: "The information is not available." }) : $el("pre", { textContent: res['msg'] });
+		show_message([title, $el("hr"), detail]);
 	}
 
 	renderGrid() {
@@ -839,7 +833,12 @@ export class CustomNodesManager {
 					button.className = 'cn-btn-invalid-installation';
 					button.innerText = 'INVALID INSTALLATION ↗';
 					button.title = INVALID_INSTALLATION_GUIDANCE;
-					button.onclick = () => show_message(`<span style="color: var(--fg-color)"><B>The '${title}' nodepack is an invalid installation.</B><BR><HR><BR>${INVALID_INSTALLATION_GUIDANCE}<BR><BR>To fix it, click <B>Reinstall</B> in the Action column of its row.</span>`);
+					button.onclick = () => show_message([
+						$el("b", { textContent: `The '${textOfHTML(rowItem.title)}' nodepack is an invalid installation.` }),
+						$el("hr"),
+						$el("div", { textContent: INVALID_INSTALLATION_GUIDANCE }),
+						$el("div", ["To fix it, click ", $el("b", { textContent: "Reinstall" }), " in the Action column of its row."])
+					]);
 					container.appendChild(button);
 					container.appendChild(document.createElement('br'));
 				} else if (rowItem.action === 'import-fail') {
@@ -1538,7 +1537,7 @@ export class CustomNodesManager {
             });
 		}
 		else {
-			show_message('Failed to fetch versions from ComfyRegistry.');
+			show_message('Failed to fetch versions from ComfyRegistry.', { failed: true });
 		}
 	}
 
@@ -1659,7 +1658,7 @@ export class CustomNodesManager {
 
 		if(errorMsg) {
 			this.showError(errorMsg);
-			show_message("[Installation Errors]\n"+errorMsg);
+			show_message("[Installation Errors]\n"+textOfHTML(errorMsg), { failed: true });
 
 			// reset
 			for(let k in target_items) {
@@ -1824,7 +1823,7 @@ export class CustomNodesManager {
 
 		if (errorMsg) {
 			self.showError(errorMsg);
-			show_message("Installation Error:\n" + errorMsg);
+			show_message("Installation Error:\n" + textOfHTML(errorMsg), { failed: true });
 		} else {
 			self.showStatus(`${label} ${Object.keys(result).length} custom node(s) successfully`);
 		}
@@ -1947,12 +1946,10 @@ export class CustomNodesManager {
 
 
 		if(unresolved_cnr_list.length > 0) {
-			let error_msg = "Failed to find the following ComfyRegistry list.\nThe cache may be outdated, or the nodes may have been removed from ComfyRegistry.<HR>";
-			for(let i in unresolved_cnr_list) {
-				error_msg += '<li>'+unresolved_cnr_list[i]+'</li>';
-			}
-
-			show_message(error_msg);
+			show_message($el("div", [
+				$el("div", { textContent: "Failed to find the following ComfyRegistry list.\nThe cache may be outdated, or the nodes may have been removed from ComfyRegistry." }),
+				$el("ul", unresolved_cnr_list.map((id) => $el("li", { textContent: id })))
+			]), { failed: true });
 		}
 
 		if(outdated_comfyui) {

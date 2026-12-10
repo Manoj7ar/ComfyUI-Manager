@@ -45,7 +45,7 @@ SCRIPTS = {
             const {parent, style, ...rest} = props ?? {};
             Object.assign(element.style, style);
             Object.assign(element, rest);
-            element.append(...(children ?? []));
+            element.append(...[children ?? []].flat());
             parent?.append(element);
             return element;
         }

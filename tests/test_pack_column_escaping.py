@@ -49,6 +49,7 @@ from pathlib import Path
 
 from js_lift import (
     NODE,
+    TEXT_OF_HTML,
     JsSource,
     event_handlers,
     line_containing,
@@ -349,6 +350,7 @@ class PackOperationErrorTest(_InertAssertions):
                             const api = {fetchApi: async () => ({status: %d,
                                 json: async () => ({is_processing: false}), text: async () => %s})};
                             const show_message = message => messages.dialog = message;
+                            %s
                             const customConfirm = async () => true;
                             const ctx = {
                                 %s,
@@ -360,12 +362,15 @@ class PackOperationErrorTest(_InertAssertions):
                                 label: 'Operation', mode: %s}, '', null);
                             messages.panel = elements['.cn-manager-message'].innerHTML;
                             console.log(JSON.stringify(messages));
-                        """ % (_preamble(), json.dumps(item), status, json.dumps(TEXT_PAYLOAD), methods, json.dumps(mode)))
-                        for message in out.values():
-                            self.assert_inert(message, allowed_tags={"font"})
-                            self.assertIn(f"'{title}': ", html.unescape(message))
-                            if status == 500:
-                                self.assertIn(": " + TEXT_PAYLOAD, html.unescape(message))
+                        """ % (_preamble(), json.dumps(item), status, json.dumps(TEXT_PAYLOAD), TEXT_OF_HTML, methods,
+                               json.dumps(mode)))
+                        self.assert_inert(out["panel"], allowed_tags={"font"})
+                        self.assertIn(f"'{title}': ", html.unescape(out["panel"]))
+                        # the message dialog takes text
+                        self.assertIn(f"'{title}': ", out["dialog"])
+                        if status == 500:
+                            self.assertIn(": " + TEXT_PAYLOAD, html.unescape(out["panel"]))
+                            self.assertIn(": " + TEXT_PAYLOAD, out["dialog"])
 
 
 if __name__ == "__main__":

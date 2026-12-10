@@ -4,7 +4,7 @@ import os
 import unittest
 from pathlib import Path
 
-from js_lift import NODE, JsSource, parse as _parse, run_node as _run_node, slice_braced
+from js_lift import NODE, TEXT_OF_HTML, JsSource, parse as _parse, run_node as _run_node, slice_braced
 from manager_test_utils import load_manager_util, load_markdown_functions
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -351,9 +351,9 @@ class ModelManagerMessageSinkTest(unittest.TestCase):
 
     # --- showError: HTML BY CONTRACT, escaped by its callers ---------------
     def test_show_error_forwards_to_the_non_escaping_show_message(self):
-        # showError is HTML by contract: its errorMsg is built escaped because
-        # the SAME string also goes to ComfyUI-core show_message(). Forwarding
-        # to a NON-escaping showMessage keeps that at exactly one escape.
+        # showError is HTML by contract: its errorMsg is built escaped, and the
+        # message dialog takes the text of the SAME string. Forwarding to a
+        # NON-escaping showMessage keeps that at exactly one escape.
         body = slice_braced(MODEL_MANAGER_SRC, "\tshowError(err)")
         self.assertIn("this.showMessage(err, \"red\")", body)
 
@@ -387,6 +387,7 @@ class ModelManagerMessageSinkTest(unittest.TestCase):
                             ? {json: async () => ({is_processing: false})}
                             : {status: %d, json: async () => ({}), text: async () => %s}};
                         const show_message = (message) => messages.dialog = message;
+                        %s
                         const ctx = {
                             %s,
                             element: {querySelector: (selector) => elements[selector] ||= {innerHTML: ''}},
@@ -396,13 +397,15 @@ class ModelManagerMessageSinkTest(unittest.TestCase):
                         await ctx.installModels([%s], {classList: {add() {}}});
                         messages.panel = elements['.cmm-manager-message'].innerHTML;
                         console.log(JSON.stringify(messages));
-                    """ % (self.sanitize, status, json.dumps(response_text), methods, json.dumps(item)))
+                    """ % (self.sanitize, status, json.dumps(response_text), TEXT_OF_HTML, methods, json.dumps(item)))
                     self.assertEqual(set(rendered), {"panel", "dialog"})
-                    for message in rendered.values():
-                        self.assertIn("'%s': " % name, html.unescape(message))
-                        self.assertNotIn("img", _parse(message).tags)
-                        if status == 500:
-                            self.assertIn(response_text, html.unescape(message))
+                    self.assertIn("'%s': " % name, html.unescape(rendered["panel"]))
+                    self.assertNotIn("img", _parse(rendered["panel"]).tags)
+                    # the message dialog takes text
+                    self.assertIn("'%s': " % name, rendered["dialog"])
+                    if status == 500:
+                        self.assertIn(response_text, html.unescape(rendered["panel"]))
+                        self.assertIn(response_text, rendered["dialog"])
 
     def test_the_queue_result_error_text_is_escaped_by_the_caller(self):
         self.assertIn("errorMsg += sanitizeHTML(String(v))", MODEL_MANAGER_SRC)

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from js_lift import NODE, JsSource, run_node, slice_braced
+from js_lift import NODE, TEXT_OF_HTML, JsSource, run_node, slice_braced
 
 JS = JsSource(Path(os.environ.get("MANAGER_JS_DIR") or (Path(__file__).resolve().parent.parent / "js")))
 
@@ -72,6 +72,7 @@ def run(events, queue_status=DOWNLOADING, install_started_while_asking=False):
             return {json: async () => (%s)};
         }};
         const show_message = (text) => calls.push('dialog: ' + text);
+        %s
         const infoToast = () => calls.push('toast');
 
         const steps = [];
@@ -89,6 +90,7 @@ def run(events, queue_status=DOWNLOADING, install_started_while_asking=False):
         slice_braced(source, "async onQueueCompleted(info)"),
         json.dumps(install_started_while_asking),
         json.dumps(queue_status),
+        TEXT_OF_HTML,
         json.dumps(events),
     )
     return run_node(script)
@@ -137,7 +139,7 @@ def test_failed_download_is_reported_as_text():
 
     assert step["pending"] is False
     assert "error: " + escaped in step["calls"]
-    assert "dialog: Installation Error:\n" + escaped in step["calls"]
+    assert "dialog: Installation Error:\n" + failure + "\n" in step["calls"]
     assert not [call for call in step["calls"] if call.startswith("status: ")]
 
 
@@ -172,6 +174,7 @@ def install(queue_ends_before_the_start_is_answered):
             return {status: 200};
         }};
         const show_message = () => {};
+        %s
         const showTerminal = () => {};
         const infoToast = () => {};
 
@@ -184,6 +187,7 @@ def install(queue_ends_before_the_start_is_answered):
         slice_braced(source, "async onQueueStatus(event)"),
         slice_braced(source, "async onQueueCompleted(info)"),
         json.dumps(queue_ends_before_the_start_is_answered),
+        TEXT_OF_HTML,
     )
     return run_node(script)
 

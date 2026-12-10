@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from js_lift import NODE, JsSource, line_containing, parse, run_node, slice_braced
+from js_lift import NODE, TEXT_OF_HTML, JsSource, line_containing, parse, run_node, slice_braced
 from test_install_flags_config import _run_child
 
 PRELUDE = '''
@@ -1698,7 +1698,10 @@ def legacy_page():
         js.lift_declaration('common.js', 'export function sanitizeHTML('),
         line_containing(manager, 'const INVALID_INSTALLATION_GUIDANCE ='),
         'const messages = [], confirmations = [];',
-        'const show_message = (msg) => messages.push(msg);',
+        TEXT_OF_HTML,
+        # the message dialog takes its elements; these stand-ins keep the text of each
+        "const $el = (tag, props) => ({text: Array.isArray(props) ? props.map((part) => part.text ?? part).join('') : props?.textContent ?? ''});",
+        "const show_message = (parts) => messages.push([parts].flat().map((part) => part.text).join('\\n'));",
         'const customConfirm = async (msg) => { confirmations.push(msg); return false; };',
         'const sanitizeUrl = (url) => url;',
         'const self = {};',

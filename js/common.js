@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { $el, ComfyDialog } from "../../scripts/ui.js";
 import { getBestPosition, getPositionStyle, getRect } from './popover-helper.js';
+import { buildGuiFrame } from "./comfyui-gui-builder.js";
 
 
 function internalCustomConfirm(message, confirmMessage, cancelMessage) {
@@ -95,21 +96,48 @@ function internalCustomConfirm(message, confirmMessage, cancelMessage) {
 	});
 }
 
-export function show_message(msg) {
-	app.ui.dialog.show(msg);
-	app.ui.dialog.element.style.zIndex = 1100;
+// content: the text of the message, or its elements. restart: the sentence beside the Restart button.
+export function show_message(content, { title = "ComfyUI Manager", icon = "i.mdi.mdi-puzzle", failed = false, restart } = {}) {
+	document.getElementById("cm-message-dialog")?.parentElement.remove();
+
+	const parts = typeof content == "string" ? [$el("div", { textContent: content })] : [content].flat();
+	if(failed) {
+		parts.forEach((part) => part.classList.add("cm-message-failed"));
+	}
+
+	const close = () => frame.remove();
+	const footer = [$el("button.cm-ui-button", { type: "button", textContent: "Close", onclick: close })];
+	if(restart) {
+		const reboot = async () => {
+			if(await rebootAPI()) {
+				close();
+				manager_instance.close();
+			}
+		};
+		footer.unshift($el("span.cm-ui-muted", { textContent: restart }));
+		footer.push($el("button.cm-ui-button.cm-button-red", { type: "button", textContent: "Restart", onclick: reboot }));
+	}
+
+	const frame = buildGuiFrame(
+		"cm-message-dialog",
+		title,
+		icon,
+		$el("div.cm-message", [...parts, $el("div.cm-message-footer", footer)]),
+		{ close }
+	);
+	frame.style.zIndex = 1100;
 }
 
 export async function handle403Response(res, defaultMessage) {
 	try {
 		const data = await res.json();
 		if(data.error === 'comfyui_outdated') {
-			show_message('ComfyUI version is outdated.<BR>Please update ComfyUI to use Manager normally.');
+			show_message('ComfyUI version is outdated.\nPlease update ComfyUI to use Manager normally.', { failed: true });
 		} else {
-			show_message(defaultMessage || 'This action is not allowed with this security level configuration.');
+			show_message(defaultMessage || 'This action is not allowed with this security level configuration.', { failed: true });
 		}
 	} catch {
-		show_message(defaultMessage || 'This action is not allowed with this security level configuration.');
+		show_message(defaultMessage || 'This action is not allowed with this security level configuration.', { failed: true });
 	}
 }
 
@@ -224,7 +252,7 @@ function isValidURL(url) {
 
 export async function install_pip(packages) {
 	if(packages.includes('&')) {
-		app.ui.dialog.show(`Invalid PIP package enumeration: '${packages}'`);
+		show_message(`Invalid PIP package enumeration: '${packages}'`, { failed: true });
 		return;
 	}
 
@@ -240,29 +268,24 @@ export async function install_pip(packages) {
 	}
 
 	if(res.status == 200) {
-		show_message(`PIP package installation is processed.<br>To apply the pip packages, please click the <button id='cm-reboot-button3'><font size='3px'>RESTART</font></button> button in ComfyUI.`);
-
-		const rebootButton = document.getElementById('cm-reboot-button3');
-		const self = this;
-
-		rebootButton.addEventListener("click", rebootAPI);
+		show_message("PIP package installation is processed.", { restart: "Restart ComfyUI to apply the pip packages." });
 	}
 	else {
-		show_message(`Failed to install '${packages}'<BR>See terminal log.`);
+		show_message(`Failed to install '${packages}'\nSee terminal log.`, { failed: true });
 	}
 }
 
-export async function install_via_git_url(url, manager_dialog) {
+export async function install_via_git_url(url) {
 	if(!url) {
 		return;
 	}
 
 	if(!isValidURL(url)) {
-		show_message(`Invalid Git url '${url}'`);
+		show_message(`Invalid Git url '${url}'`, { failed: true });
 		return;
 	}
 
-	show_message(`Wait...<BR><BR>Installing '${url}'`);
+	show_message(`Wait...\n\nInstalling '${url}'`);
 
 	const res = await api.fetchApi("/customnode/install/git_url", {
 		method: "POST",
@@ -276,20 +299,10 @@ export async function install_via_git_url(url, manager_dialog) {
 	}
 
 	if(res.status == 200) {
-		show_message(`'${url}' is installed<BR>To apply the installed custom node, please <button id='cm-reboot-button4'><font size='3px'>RESTART</font></button> ComfyUI.`);
-
-		const rebootButton = document.getElementById('cm-reboot-button4');
-		const self = this;
-
-		rebootButton.addEventListener("click",
-			async function() {
-				if(await rebootAPI()) {
-					manager_instance.close();
-				}
-			});
+		show_message(`'${url}' is installed.`, { restart: "Restart ComfyUI to apply the installed custom node." });
 	}
 	else {
-		show_message(`Failed to install '${url}'<BR>See terminal log.`);
+		show_message(`Failed to install '${url}'\nSee terminal log.`, { failed: true });
 	}
 }
 
@@ -476,6 +489,11 @@ export const icons = {
 	arrowRight: '<svg xmlns="http://www.w3.org/2000/svg" pointer-events="none" width="100%" height="100%" viewBox="0 0 20 20"><path fill="currentColor" fill-rule="evenodd" d="m2.542 2.154 7.254 7.26c.136.14.204.302.204.483a.73.73 0 0 1-.204.5l-7.575 7.398c-.383.317-.724.317-1.022 0-.299-.317-.299-.643 0-.98l7.08-6.918-6.754-6.763c-.237-.343-.215-.654.066-.935.281-.28.598-.295.951-.045Zm9 0 7.254 7.26c.136.14.204.302.204.483a.73.73 0 0 1-.204.5l-7.575 7.398c-.383.317-.724.317-1.022 0-.299-.317-.299-.643 0-.98l7.08-6.918-6.754-6.763c-.237-.343-.215-.654.066-.935.281-.28.598-.295.951-.045Z"/></svg>'
 }
 
+// the text that HTML built for another place shows, for a message
+export function textOfHTML(html) {
+	return new DOMParser().parseFromString(html, "text/html").body.textContent;
+}
+
 export function sanitizeHTML(str) {
 	return str
 		.replace(/&/g, "&amp;")
@@ -641,14 +659,15 @@ export function getDialogTheme(app) {
 	return light ? "light" : "dark";
 }
 
-export const loadCss = (cssFile) => {
+// a declaration, not a const: comfyui-gui-builder.js, which this module imports, calls it while it loads, before this module has run
+export function loadCss(cssFile) {
 	const cssPath = import.meta.resolve(cssFile);
 	//console.log(cssPath);
 	const $link = document.createElement("link");
 	$link.setAttribute("rel", 'stylesheet');
 	$link.setAttribute("href", cssPath);
 	document.head.appendChild($link);
-};
+}
 
 export const copyText = (text) => {
 	return new Promise((resolve) => {
@@ -775,7 +794,7 @@ export async function uninstallNodes(nodeList, options = {}) {
 
 	if (errorMsg) {
 		onError(errorMsg);
-		show_message("[Uninstall Errors]\n" + errorMsg);
+		show_message("[Uninstall Errors]\n" + textOfHTML(errorMsg), { failed: true });
 		return { success: false, error: errorMsg, targets: target_items };
 	} else {
 		// the queue endpoints are POST-only - a GET here silently fails to start the
@@ -786,7 +805,7 @@ export async function uninstallNodes(nodeList, options = {}) {
 		if (startRes.status !== 200 && startRes.status !== 201) {
 			errorMsg = `Couldn't start the uninstall queue (HTTP ${startRes.status}). Nothing was uninstalled.\n`;
 			onError(errorMsg);
-			show_message("[Uninstall Errors]\n" + errorMsg);
+			show_message("[Uninstall Errors]\n" + textOfHTML(errorMsg), { failed: true });
 			return { success: false, error: errorMsg, targets: target_items };
 		}
 

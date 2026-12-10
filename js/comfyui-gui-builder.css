@@ -80,3 +80,50 @@
 .cm-ui-close:not(:disabled):hover {
 	background: var(--accent, var(--comfy-input-bg));
 }
+
+#cm-message-dialog {
+	width: 480px;
+}
+
+.cm-message {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	white-space: pre-line;
+	overflow-wrap: break-word;
+}
+
+.cm-message ul {
+	max-height: 30vh;
+	margin: 6px 0 0;
+	padding-inline-start: 24px;
+	overflow-y: auto;
+	list-style-type: disc;
+}
+
+.cm-message pre {
+	white-space: pre-wrap;
+}
+
+.cm-message a {
+	text-decoration: underline;
+}
+
+.cm-message a:hover {
+	filter: brightness(125%);
+}
+
+.cm-message-failed {
+	color: var(--error-text);
+}
+
+.cm-message-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.cm-message-footer > span {
+	margin-right: auto;
+}

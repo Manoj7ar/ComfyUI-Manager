@@ -12,7 +12,7 @@ UPDATE_COMFYUI = "/manager/queue/update_comfyui"
 UPDATE_ALL = "/manager/queue/update_all"
 START = "/manager/queue/start"
 REBOOT = "/manager/reboot"
-RESULT = "#cm-update-result-dialog"
+RESULT = "#cm-message-dialog"
 # what the stylesheet of ComfyUI does to every link and list of the page (the preflight of Tailwind, in its base layer),
 # and a color of an error as its themes define one
 RESET = ("@layer base { a { color: inherit; text-decoration: inherit; } ol, ul, menu { list-style: none; } }"
@@ -27,23 +27,36 @@ STAND_INS = {
     "scripts/api.js": """
         class Api extends EventTarget {
             async fetchApi(path, options) {
-                const answer = window.answers[path.split('?')[0]] ?? '';
-                window.requested.push({path, method: options?.method ?? 'GET', body: options?.body ? JSON.parse(options.body) : null});
-                return {status: 200, json: async () => answer, text: async () => typeof answer == 'string' ? answer : JSON.stringify(answer)};
+                const route = path.split('?')[0];
+                const answer = window.answers[route] ?? '';
+                const request = {path, method: options?.method ?? 'GET', body: options?.body ? JSON.parse(options.body) : null};
+                window.requested.push(request);
+                window.onRequest?.(request);
+                if(window.failing?.includes(route)) {
+                    throw new TypeError('Failed to fetch');
+                }
+                const status = window.statuses?.[route] ?? 200;
+                const text = typeof answer == 'string' ? answer : JSON.stringify(answer);
+                return {status, ok: status < 300, statusText: '', headers: new Headers(window.contentTypes?.[route] ? {'Content-Type': window.contentTypes[route]} : {}),
+                        json: async () => window.unreadable?.includes(route) ? JSON.parse(text) : answer, text: async () => text};
             }
+            async getNodeDefs() { return {}; }
         }
         export const api = new Api();
     """,
     "scripts/app.js": """
         import { ComfyDialog } from './ui.js';
         export const app = {
-            ui: {dialog: new ComfyDialog()},
+            ui: {dialog: new ComfyDialog(), settings: {settingsValues: {}}},
+            graph: {_nodes: [], extra: {}},
             registerExtension(extension) { window.extension = extension; },
         };
     """,
     "scripts/ui.js": """
         const style = document.createElement('style');
-        style.textContent = 'RESET .comfy-modal { display: none; position: fixed; z-index: 100; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 20px; background: #353535; color: #ddd; }';
+        // the error box as the frontend styles it: the color of an error, and a paragraph that keeps line breaks and clips
+        style.textContent = 'RESET .comfy-modal { display: none; position: fixed; z-index: 100; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 20px; background: #353535; color: var(--error-text); font-family: monospace; }'
+            + ' .comfy-modal p { white-space: pre-line; overflow: auto; }';
         document.head.append(style);
 
         export function $el(tag, propsOrChildren, children) {
@@ -92,7 +105,7 @@ STAND_INS = {
         }
     """.replace("RESET", RESET),
     "extensions/core/groupNode.js": """
-        export class GroupNodeConfig {}
+        export class GroupNodeConfig { async registerType() {} }
         export class GroupNodeHandler {}
     """,
 }
@@ -269,7 +282,7 @@ def test_only_what_failed_is_in_the_color_of_an_error(page):
 
     finish(page, {"comfyui": "fail", "comfyui-techstoolz": UPDATED, "comfyui-glitchkit": FAILED})
     result(page)
-    colors = dict(page.locator(RESULT + " .cm-update-result").evaluate("""content => [...content.querySelectorAll('div, li, a, span')]
+    colors = dict(page.locator(RESULT + " .cm-message").evaluate("""content => [...content.querySelectorAll('div, li, a, span')]
         .filter((element) => element.childElementCount == 0 && element.textContent.trim())
         .map((element) => [element.textContent.trim(), getComputedStyle(element).color])"""))
     assert {text for text, color in colors.items() if color == ERROR_COLOR} == {

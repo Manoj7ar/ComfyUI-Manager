@@ -4,7 +4,7 @@ import {
 	manager_instance, rebootAPI,
 	fetchData, md5, icons, show_message, customAlert, infoToast, showTerminal,
 	storeColumnWidth, restoreColumnWidth, loadCss, formatSize, sizeToBytes,
-	sanitizeHTML, safeHref, getDialogTheme
+	sanitizeHTML, textOfHTML, safeHref, getDialogTheme
 } from  "./common.js";
 import { api } from "../../scripts/api.js";
 
@@ -496,7 +496,7 @@ export class ModelManager {
 
 		if(errorMsg) {
 			this.showError(errorMsg);
-			show_message("[Installation Errors]\n"+errorMsg);
+			show_message("[Installation Errors]\n"+textOfHTML(errorMsg), { failed: true });
 
 			// reset
 			for(let k in target_items) {
@@ -586,7 +586,7 @@ export class ModelManager {
 
 		if (errorMsg) {
 			self.showError(errorMsg);
-			show_message("Installation Error:\n"+errorMsg);
+			show_message("Installation Error:\n"+textOfHTML(errorMsg), { failed: true });
 		} else {
 			self.showStatus(`Install ${Object.keys(result).length} models successfully`);
 		}

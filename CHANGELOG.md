@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Every message of the Manager shows in that dialog
+
+The other messages of the Manager were still written into the error box of
+ComfyUI: red text whether something failed or a nodepack was installed, with
+the Restart button inside a sentence after an install by Git URL or of pip
+packages, and a list without bullets. They now show in the dialog of the
+result of **Update All**. Only what failed is in the color of an error. After
+an install by Git URL or of pip packages, **Restart** and **Close** are below
+the message, as below the result of **Update All**.
+
 ### Update All shows its result in a dialog of its own
 
 The result of **Update All** was written into the error box of ComfyUI: red

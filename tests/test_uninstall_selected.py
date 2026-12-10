@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from js_lift import NODE, JsSource, run_node, slice_braced
+from js_lift import NODE, TEXT_OF_HTML, JsSource, run_node, slice_braced
 from test_workflow_node_scan import in_any_order
 
 JS = JsSource(Path(os.environ.get("MANAGER_JS_DIR") or (Path(__file__).resolve().parent.parent / "js")))
@@ -41,6 +41,7 @@ def uninstall_selected(start_status):
         }};
         const customConfirm = async () => true;
         const show_message = (text) => messages.push(text);
+        %s
         const showTerminal = () => {};
         const md5 = (text) => 'md5 of ' + text;
         %s
@@ -53,6 +54,7 @@ def uninstall_selected(start_status):
         console.log(JSON.stringify({requests, success: answer.success, messages}));
     """ % (
         json.dumps(start_status),
+        TEXT_OF_HTML,
         JS.lift_declaration("common.js", "export function sanitizeHTML("),
         JS.lift_declaration("common.js", "export async function uninstallNodes(nodeList, options = {})"),
         json.dumps(NODEPACKS),

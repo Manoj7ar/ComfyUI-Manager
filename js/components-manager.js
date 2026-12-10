@@ -252,7 +252,7 @@ async function save_as_component(node, version, author, prefix, nodename, packna
 		show_message(`Component '${component_name}' is saved into:\n${path}`);
 	}
 	else
-		show_message(`Failed to save component.`);
+		show_message(`Failed to save component.`, { failed: true });
 }
 
 async function import_component(component_name, component, mode) {
