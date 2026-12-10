@@ -637,11 +637,9 @@ test.describe('403 denial text', () => {
     await input.press('Enter');
   }
 
-  /** The denial modal is `app.ui.dialog.element` (`show_message` ->
-   *  `app.ui.dialog.show`, common.js:98). Several `.comfy-modal` nodes exist,
-   *  so filter by the denial copy rather than taking `.first()`. */
+  /** The denial is the message dialog of the Manager (`show_message`). */
   function denialDialog(page: import('@playwright/test').Page) {
-    return page.locator('.comfy-modal').filter({ hasText: /config\.ini/ }).first();
+    return page.locator('#cm-message-dialog').filter({ hasText: /config\.ini/ });
   }
 
   const MALFORMED = [

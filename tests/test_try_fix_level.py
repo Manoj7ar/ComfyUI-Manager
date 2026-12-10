@@ -144,7 +144,7 @@ SCRIPTS = {
             const {parent, style, ...rest} = props ?? {};
             Object.assign(element.style, style);
             Object.assign(element, rest);
-            element.append(...(children ?? []));
+            element.append(...[children ?? []].flat());
             parent?.append(element);
             return element;
         }
@@ -203,7 +203,7 @@ def try_fix(page, send):
     page.get_by_role("button", name="Try fix", exact=True).click()
     page.wait_for_function("window.reported && manager.install_context === undefined")
     return page.evaluate("""() => ({
-        box: (document.querySelector('.comfy-modal')?.textContent ?? '').split(/\\s+/).filter(Boolean).join(' '),
+        box: (document.querySelector('#cm-message-dialog .cm-message-failed')?.textContent ?? '').split(/\\s+/).filter(Boolean).join(' '),
         action: [...document.querySelectorAll('.cn-manager-grid .tg-body button, .cn-manager-grid .tg-body font')]
             .map((element) => element.textContent),
         restart: document.querySelector('.cn-manager-restart').checkVisibility(),

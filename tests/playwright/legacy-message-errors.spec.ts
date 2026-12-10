@@ -89,9 +89,9 @@ for (const kind of ['nodes', 'models']) {
     await expect(message).toContainText('[FAIL] Pack & Friends ' + XSS_PAYLOAD);
     await expect(message).toContainText('[FAIL] ' + XSS_PAYLOAD);
     expect(await message.locator('img').count()).toBe(0);
-    const dialog = await page.evaluate(async () => {
-      const { app } = await import('/scripts/app.js');
-      return { text: app.ui.dialog.element.textContent, images: app.ui.dialog.element.querySelectorAll('img').length };
+    const dialog = await page.evaluate(() => {
+      const element = document.getElementById('cm-message-dialog');
+      return { text: element.textContent, images: element.querySelectorAll('img').length };
     });
     expect(dialog.text).toContain('[FAIL] Pack & Friends ' + XSS_PAYLOAD);
     expect(dialog.text).toContain('[FAIL] ' + XSS_PAYLOAD);
@@ -566,7 +566,7 @@ test('nodes: workflow registry IDs remain inert in the Missing Nodes dialog', as
     } finally {
       app.graph._nodes = nodes;
     }
-    const dialog = app.ui.dialog.element;
+    const dialog = document.getElementById('cm-message-dialog');
     return { text: dialog.textContent, images: dialog.querySelectorAll('img').length };
   }, XSS_PAYLOAD + ' &amp; Registry');
   expect(result.images).toBe(0);

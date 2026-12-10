@@ -26,6 +26,17 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
   On Comfy Desktop, **Restart** of the result also closes the Manager menu,
   which raised an error in the page.
 
+- Every other message of the legacy UI shows in that dialog too. They were
+  still written into the error box of ComfyUI: red text whether something
+  failed or a nodepack was installed, with the Restart button inside a
+  sentence after an install by Git URL or of pip packages, and a list without
+  bullets. Only what failed is in the color of an error now. After an install
+  by Git URL or of pip packages, **Restart** and **Close** are below the
+  message, as below the result of **Update All**, and on Comfy Desktop
+  **Restart** closes the message and the Manager menu. A list of pip packages
+  that the Manager calls invalid is no longer sent to the server: it said so
+  and sent it anyway.
+
 ### Fixed
 
 - The Restart button of the Manager menu of the legacy UI restarts also when

@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from test_grid_highlight_escaping import browser  # noqa: F401 -- fixture
+from test_update_all_result import SCRIPTS as PAGE_SCRIPTS
 
 JS = Path(os.environ.get("MANAGER_JS_DIR") or (Path(__file__).resolve().parent.parent / "comfyui_manager" / "js"))
 EXTENSION = "http://manager.test/extensions/comfyui-manager-legacy/"
@@ -86,15 +87,11 @@ SCRIPTS = {
         }
         export const api = new Api();
     """,
-    # `show_message` in common.js and the handler show their text in this dialog.
-    "app.js": """
-        const element = document.createElement('div');
-        element.id = 'comfy-dialog';
-        document.body.append(element);
-        export const app = {ui: {dialog: {element, show(html) { element.innerHTML = html; }}}};
-    """,
-    "ui.js": "export const $el = () => null; export class ComfyDialog {}",
+    "app.js": "export const app = {};",
+    # `show_message` in common.js shows the text of the handler in the message dialog of the Manager
+    "ui.js": PAGE_SCRIPTS["ui.js"],
 }
+MESSAGE = "#cm-message-dialog"
 
 
 @pytest.fixture
@@ -107,7 +104,7 @@ def page(browser):  # noqa: F811
         if url == "http://manager.test/":
             request.fulfill(body="<body></body>", content_type="text/html")
         elif url.startswith(EXTENSION) and (JS / name).is_file():
-            request.fulfill(path=str(JS / name), content_type="text/javascript")
+            request.fulfill(path=str(JS / name), content_type="text/css" if name.endswith(".css") else "text/javascript")
         elif url == "http://manager.test/scripts/" + name and name in SCRIPTS:
             request.fulfill(body=SCRIPTS[name], content_type="text/javascript")
         else:
@@ -157,7 +154,7 @@ def confirm(page):
 
 
 def shown(page, text):
-    page.locator("#comfy-dialog").get_by_text(text).wait_for(timeout=5000)
+    page.locator(MESSAGE).get_by_text(text).wait_for(timeout=5000)
 
 
 def requested(page):
@@ -242,7 +239,7 @@ def test_the_wait_ends_when_no_report_reaches_the_page(page):
     shown(page, "Enabling... 'Other Pack'")
 
     page.clock.fast_forward(59000)
-    assert "Failed to enable" not in page.locator("#comfy-dialog").inner_text()
+    assert "Failed to enable" not in page.locator(MESSAGE).inner_text()
     page.clock.fast_forward(2000)
     shown(page, "Failed to enable 'Other Pack'.")
     shown(page, "The queue did not report the result.")
@@ -329,8 +326,8 @@ def test_text_from_the_node_list_and_the_queue_is_shown_as_text(page):
     page.get_by_role("button", name="Confirm").click()
 
     shown(page, "failed " + markup)
-    assert "Failed to enable 'Other " + markup + "'." in page.locator("#comfy-dialog").inner_text()
-    assert page.locator("#comfy-dialog img").count() == 0
+    assert "Failed to enable 'Other " + markup + "'." in page.locator(MESSAGE).inner_text()
+    assert page.locator(MESSAGE + " img").count() == 0
     assert page.evaluate("window.__probe === undefined")
 
 
@@ -341,7 +338,7 @@ def test_nothing_is_requested_when_the_user_declines(page):
 
     page.wait_for_timeout(500)
     assert requested(page) == []
-    assert page.locator("#comfy-dialog").inner_text() == ""
+    assert page.locator(MESSAGE).count() == 0
 
 
 def test_a_pack_that_is_installed_but_did_not_load_is_only_reported(page):

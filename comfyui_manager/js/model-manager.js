@@ -4,7 +4,7 @@ import {
 	manager_instance, rebootAPI, 
 	fetchData, md5, icons, show_message, customAlert, infoToast, showTerminal,
 	storeColumnWidth, restoreColumnWidth, loadCss, generateUUID,
-	sanitizeHTML, sanitizeUrl, getDialogTheme
+	sanitizeHTML, sanitizeUrl, getDialogTheme, textOfHTML
 } from  "./common.js";
 
 // Model names and descriptions are server-escaped; other fields are raw.
@@ -490,7 +490,7 @@ export class ModelManager {
 		} catch (error) {
 			errorMsg = `Failed to submit installation request: ${sanitizeHTML(String(error))}`;
 			this.showError(errorMsg);
-			show_message("[Installation Errors]\n" + errorMsg);
+			show_message("[Installation Errors]\n" + textOfHTML(errorMsg), { failed: true });
 			this.endInstall(batch_id);
 			return;
 		}
@@ -500,7 +500,7 @@ export class ModelManager {
 		}
 		if (errorMsg) {
 			this.showError(errorMsg);
-			show_message("[Installation Errors]\n" + errorMsg);
+			show_message("[Installation Errors]\n" + textOfHTML(errorMsg), { failed: true });
 		}
 
 		showTerminal();
@@ -633,7 +633,7 @@ export class ModelManager {
 
 		if (errorMsg) {
 			self.showError(errorMsg);
-			show_message("Installation Error:\n"+errorMsg);
+			show_message("Installation Error:\n"+textOfHTML(errorMsg), { failed: true });
 		} else {
 			self.showStatus(`Install ${Object.keys(result).length} models successfully`);
 		}

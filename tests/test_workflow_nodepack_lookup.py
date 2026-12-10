@@ -50,7 +50,7 @@ SCRIPTS = {
             const {parent, style, ...rest} = props ?? {};
             Object.assign(element.style, style);
             Object.assign(element, rest);
-            element.append(...(children ?? []));
+            element.append(...[children ?? []].flat());
             parent?.append(element);
             return element;
         }
@@ -118,7 +118,7 @@ def open_list(page, mode, packs, nodes, registered, mapped=True):
     return page.evaluate("""() => ({
         rows: [...document.querySelectorAll('.cn-manager-grid .tg-body .cn-pack-name')].map(cell => cell.innerText.trim()),
         status: document.querySelector('.cn-manager-status').textContent,
-        message: document.querySelector('.comfy-modal')?.innerText ?? '',
+        message: document.querySelector('#cm-message-dialog')?.innerText ?? '',
     })""")
 
 

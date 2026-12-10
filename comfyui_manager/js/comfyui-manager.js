@@ -11,7 +11,7 @@ import {
 } from "./comfyui-share-common.js";
 import {
 	free_models, install_pip, install_via_git_url, manager_instance,
-	rebootAPI, setManagerInstance, customAlert, customPrompt,
+	rebootAPI, setManagerInstance, show_message, customAlert, customPrompt,
 	infoToast, showTerminal, setNeedRestart, generateUUID, sanitizeUrl
 } from "./common.js";
 import { CustomNodesManager } from "./custom-nodes-manager.js";
@@ -150,47 +150,6 @@ docStyle.innerHTML = `
 	margin-inline-start: 0px;
 	margin-inline-end: 0px;
 	padding-inline-start: 40px;
-}
-
-#cm-update-result-dialog {
-	width: 480px;
-}
-
-.cm-update-result {
-	display: flex;
-	flex-direction: column;
-	gap: 16px;
-}
-
-.cm-update-result ul {
-	max-height: 30vh;
-	margin: 6px 0 0;
-	padding-inline-start: 24px;
-	overflow-y: auto;
-	list-style-type: disc;
-}
-
-.cm-update-result a {
-	text-decoration: underline;
-}
-
-.cm-update-result a:hover {
-	filter: brightness(125%);
-}
-
-.cm-update-result-failed {
-	color: var(--error-text);
-}
-
-.cm-update-result-footer {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-	gap: 8px;
-}
-
-.cm-update-result-footer > span {
-	margin-right: auto;
 }
 
 .cm-conflicted-nodes-text {
@@ -787,13 +746,6 @@ async function onQueueStatus(event) {
 }
 
 function showUpdateResult({ summary, updated, failed, need_restart }) {
-	const close = () => frame.remove();
-	const restart = () => {
-		if(rebootAPI()) {
-			close();
-			manager_instance.close();
-		}
-	};
 	const packs = (heading, list) => $el("div", [
 		$el("div", { textContent: heading }),
 		$el("ul", list.map(({ url, label }) => $el("li", [
@@ -803,30 +755,18 @@ function showUpdateResult({ summary, updated, failed, need_restart }) {
 
 	const sections = [];
 	if(summary != null) {
-		sections.push($el(summary.failed ? "div.cm-update-result-failed" : "div", { textContent: summary.text }));
+		sections.push($el(summary.failed ? "div.cm-message-failed" : "div", { textContent: summary.text }));
 	}
 	if(updated.length > 0) {
 		sections.push(packs("The following custom nodes have been updated:", updated));
 	}
 	if(failed.length > 0) {
 		const section = packs("The update for the following custom nodes has failed:", failed);
-		section.classList.add("cm-update-result-failed");
+		section.classList.add("cm-message-failed");
 		sections.push(section);
 	}
 
-	const footer = [$el("button.cm-ui-button", { type: "button", textContent: "Close", onclick: close })];
-	if(need_restart) {
-		footer.unshift($el("span.cm-ui-muted", { textContent: "Restart ComfyUI to apply the updates." }));
-		footer.push($el("button.cm-ui-button.cm-button-red", { type: "button", textContent: "Restart", onclick: restart }));
-	}
-
-	const frame = buildGuiFrame(
-		'cm-update-result-dialog',
-		'Update All',
-		'i.mdi.mdi-update',
-		$el("div.cm-update-result", [...sections, $el("div.cm-update-result-footer", footer)]),
-		{ close }
-	);
+	show_message(sections, { title: "Update All", icon: "i.mdi.mdi-update", restart: need_restart && "Restart ComfyUI to apply the updates." });
 }
 
 api.addEventListener("cm-queue-status", onQueueStatus);
@@ -988,7 +928,7 @@ class ManagerMenuDialog extends ComfyDialog {
 						var url = await customPrompt("Please enter the URL of the Git repository to install", "");
 
 						if (url !== null) {
-							install_via_git_url(url, self);
+							install_via_git_url(url);
 						}
 					}
 				}),
@@ -1145,7 +1085,7 @@ class ManagerMenuDialog extends ComfyDialog {
 								var url = await customPrompt("Please enumerate the pip packages to be installed.\n\nExample: insightface opencv-python-headless>=4.1.1\n", "");
 
 								if (url !== null) {
-									install_pip(url, self);
+									install_pip(url);
 								}
 							}
 					})

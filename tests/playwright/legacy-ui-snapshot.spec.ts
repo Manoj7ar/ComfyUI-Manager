@@ -155,10 +155,9 @@ test.describe('Snapshot Manager', () => {
   }
 
   async function messageDialog(page: import('@playwright/test').Page) {
-    return page.evaluate(async () => {
-      const { app } = await import('/scripts/app.js');
-      const element = app.ui.dialog.element;
-      return { text: element.textContent, markup: element.querySelectorAll('b, i').length };
+    return page.evaluate(() => {
+      const element = document.querySelector('#cm-message-dialog .cm-message');
+      return { text: element?.textContent ?? '', markup: element?.querySelectorAll('b, i').length ?? 0 };
     });
   }
 

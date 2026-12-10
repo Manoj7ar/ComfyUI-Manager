@@ -2,6 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { $el, ComfyDialog } from "../../scripts/ui.js";
 import { getBestPosition, getPositionStyle, getRect } from './popover-helper.js';
+import { buildGuiFrame } from "./comfyui-gui-builder.js";
 
 
 function internalCustomConfirm(message, confirmMessage, cancelMessage) {
@@ -95,9 +96,36 @@ function internalCustomConfirm(message, confirmMessage, cancelMessage) {
 	});
 }
 
-export function show_message(msg) {
-	app.ui.dialog.show(msg);
-	app.ui.dialog.element.style.zIndex = 1100;
+// content: the text of the message, or its elements. restart: the sentence beside the Restart button.
+export function show_message(content, { title = "ComfyUI Manager", icon = "i.mdi.mdi-puzzle", failed = false, restart } = {}) {
+	document.getElementById("cm-message-dialog")?.parentElement.remove();
+
+	const parts = typeof content == "string" ? [$el("div", { textContent: content })] : [content].flat();
+	if(failed) {
+		parts.forEach((part) => part.classList.add("cm-message-failed"));
+	}
+
+	const close = () => frame.remove();
+	const footer = [$el("button.cm-ui-button", { type: "button", textContent: "Close", onclick: close })];
+	if(restart) {
+		const reboot = () => {
+			if(rebootAPI()) {
+				close();
+				manager_instance.close();
+			}
+		};
+		footer.unshift($el("span.cm-ui-muted", { textContent: restart }));
+		footer.push($el("button.cm-ui-button.cm-button-red", { type: "button", textContent: "Restart", onclick: reboot }));
+	}
+
+	const frame = buildGuiFrame(
+		"cm-message-dialog",
+		title,
+		icon,
+		$el("div.cm-message", [...parts, $el("div.cm-message-footer", footer)]),
+		{ close }
+	);
+	frame.style.zIndex = 1100;
 }
 
 export async function sleep(ms) {
@@ -207,8 +235,10 @@ function isValidURL(url) {
 }
 
 export async function install_pip(packages) {
-	if(packages.includes('&'))
-		app.ui.dialog.show(`Invalid PIP package enumeration: '${packages}'`);
+	if(packages.includes('&')) {
+		show_message(`Invalid PIP package enumeration: '${packages}'`, { failed: true });
+		return;
+	}
 
 	const res = await api.fetchApi("/v2/customnode/install/pip", {
 		method: "POST",
@@ -217,34 +247,29 @@ export async function install_pip(packages) {
 	});
 
 	if(res.status == 403) {
-		show_message(await install_denial_message(res, 'allow_pip_install'));
+		show_message(await install_denial_message(res, 'allow_pip_install'), { failed: true });
 		return;
 	}
 
 	if(res.status == 200) {
-		show_message(`PIP package installation is processed.<br>To apply the pip packages, please click the <button id='cm-reboot-button3'><font size='3px'>RESTART</font></button> button in ComfyUI.`);
-
-		const rebootButton = document.getElementById('cm-reboot-button3');
-		const self = this;
-
-		rebootButton.addEventListener("click", rebootAPI);
+		show_message("PIP package installation is processed.", { restart: "Restart ComfyUI to apply the pip packages." });
 	}
 	else {
-		show_message(`Failed to install '${packages}'<BR>See terminal log.`);
+		show_message(`Failed to install '${packages}'\nSee terminal log.`, { failed: true });
 	}
 }
 
-export async function install_via_git_url(url, manager_dialog) {
+export async function install_via_git_url(url) {
 	if(!url) {
 		return;
 	}
 
 	if(!isValidURL(url)) {
-		show_message(`Invalid Git url '${url}'`);
+		show_message(`Invalid Git url '${url}'`, { failed: true });
 		return;
 	}
 
-	show_message(`Wait...<BR><BR>Installing '${url}'`);
+	show_message(`Wait...\n\nInstalling '${url}'`);
 
 	const res = await api.fetchApi("/v2/customnode/install/git_url", {
 		method: "POST",
@@ -253,25 +278,15 @@ export async function install_via_git_url(url, manager_dialog) {
 	});
 
 	if(res.status == 403) {
-		show_message(await install_denial_message(res, 'allow_git_url_install'));
+		show_message(await install_denial_message(res, 'allow_git_url_install'), { failed: true });
 		return;
 	}
 
 	if(res.status == 200) {
-		show_message(`'${url}' is installed<BR>To apply the installed custom node, please <button id='cm-reboot-button4'><font size='3px'>RESTART</font></button> ComfyUI.`);
-
-		const rebootButton = document.getElementById('cm-reboot-button4');
-		const self = this;
-
-		rebootButton.addEventListener("click",
-			function() {
-				if(rebootAPI()) {
-					manager_dialog.close();
-				}
-			});
+		show_message(`'${url}' is installed.`, { restart: "Restart ComfyUI to apply the installed custom node." });
 	}
 	else {
-		show_message(`Failed to install '${url}'<BR>See terminal log.`);
+		show_message(`Failed to install '${url}'\nSee terminal log.`, { failed: true });
 	}
 }
 
@@ -581,14 +596,20 @@ export function getDialogTheme(app) {
 	return light ? "light" : "dark";
 }
 
-export const loadCss = (cssFile) => {
+// the text that HTML built for another place shows, for a message
+export function textOfHTML(html) {
+	return new DOMParser().parseFromString(html, "text/html").body.textContent;
+}
+
+// a declaration, not a const: comfyui-gui-builder.js, which this module imports, calls it while it loads, before this module has run
+export function loadCss(cssFile) {
 	const cssPath = import.meta.resolve(cssFile);
 	//console.log(cssPath);
 	const $link = document.createElement("link");
 	$link.setAttribute("rel", 'stylesheet');
 	$link.setAttribute("href", cssPath);
 	document.head.appendChild($link);
-};
+}
 
 export const copyText = (text) => {
 	return new Promise((resolve) => {
@@ -720,11 +741,11 @@ function initTooltip () {
 
 initTooltip();
 // Installation flags and network mode take effect after a restart.
-const INSTALL_DENIAL_RESTART_NOTE = "<BR>Both values are read once at ComfyUI startup, so changing either one needs a restart, done with the server down: STOP ComfyUI, change the setting, then start it again.";
+const INSTALL_DENIAL_RESTART_NOTE = "\nBoth values are read once at ComfyUI startup, so changing either one needs a restart, done with the server down: STOP ComfyUI, change the setting, then start it again.";
 
 export const INSTALL_DENIAL_MESSAGES = {
-	allow_git_url_install: "To use this feature, set <code>allow_git_url_install = true</code> in the [default] section of config.ini. This setting is independent of security_level.<BR>Note: if the ComfyUI listener is not local, <code>network_mode = personal_cloud</code> is also required." + INSTALL_DENIAL_RESTART_NOTE,
-	allow_pip_install: "To use this feature, set <code>allow_pip_install = true</code> in the [default] section of config.ini. This setting is independent of security_level.<BR>Note: if the ComfyUI listener is not local, <code>network_mode = personal_cloud</code> is also required." + INSTALL_DENIAL_RESTART_NOTE
+	allow_git_url_install: "To use this feature, set allow_git_url_install = true in the [default] section of config.ini. This setting is independent of security_level.\nNote: if the ComfyUI listener is not local, network_mode = personal_cloud is also required." + INSTALL_DENIAL_RESTART_NOTE,
+	allow_pip_install: "To use this feature, set allow_pip_install = true in the [default] section of config.ini. This setting is independent of security_level.\nNote: if the ComfyUI listener is not local, network_mode = personal_cloud is also required." + INSTALL_DENIAL_RESTART_NOTE
 };
 
 // Last resort when no entry above applies. Names no flag on purpose.
